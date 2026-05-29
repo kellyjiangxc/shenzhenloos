@@ -1,0 +1,1537 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>深圳厕所必拉榜手绘地图</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #21312f;
+      --muted: #66736d;
+      --paper: #fff8df;
+      --paper-deep: #f5e7b6;
+      --aqua: #8bd2c9;
+      --leaf: #8dbd6f;
+      --sun: #f5b95a;
+      --coral: #e97d67;
+      --blue: #6e9fd8;
+      --lav: #b89ad8;
+      --shadow: rgba(41, 51, 43, .18);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Hiragino Sans GB", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 16% 12%, rgba(139, 210, 201, .28), transparent 28%),
+        radial-gradient(circle at 84% 16%, rgba(245, 185, 90, .2), transparent 28%),
+        linear-gradient(135deg, #e5f0e3 0%, #f9edca 46%, #d8e8ef 100%);
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: .42;
+      background-image:
+        linear-gradient(rgba(33, 49, 47, .045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(33, 49, 47, .035) 1px, transparent 1px);
+      background-size: 18px 18px, 18px 18px;
+      mix-blend-mode: multiply;
+    }
+
+    .page {
+      width: min(1680px, 100%);
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    .flipbook {
+      position: relative;
+      min-height: calc(100vh - 48px);
+      padding: clamp(18px, 3vw, 34px);
+      border: 2px solid rgba(33, 49, 47, .78);
+      border-radius: 8px 24px 16px 8px;
+      background:
+        linear-gradient(94deg, rgba(255,255,255,.2), transparent 14%),
+        radial-gradient(circle at 12% 18%, rgba(255,255,255,.52), transparent 22%),
+        var(--paper);
+      box-shadow: 9px 11px 0 rgba(33, 49, 47, .18), 22px 24px 38px var(--shadow);
+      isolation: isolate;
+    }
+
+    .flipbook::after {
+      content: "";
+      position: absolute;
+      right: -2px;
+      top: -2px;
+      width: 96px;
+      height: 96px;
+      border-left: 2px solid rgba(33, 49, 47, .5);
+      border-bottom: 2px solid rgba(33, 49, 47, .5);
+      border-radius: 0 22px 0 18px;
+      background: linear-gradient(135deg, #f0dca2 0%, #fff8df 55%, #ecd58f 56%);
+      clip-path: polygon(100% 0, 100% 100%, 0 0);
+      z-index: 3;
+    }
+
+    header {
+      position: relative;
+      z-index: 5;
+      display: none;
+      grid-template-columns: 1fr auto;
+      gap: 20px;
+      align-items: end;
+      margin-bottom: 24px;
+      padding-right: 84px;
+    }
+
+    .kicker {
+      display: inline-flex;
+      width: fit-content;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      padding: 7px 12px 6px;
+      border: 2px solid var(--ink);
+      border-radius: 999px;
+      background: #fbdc78;
+      box-shadow: 3px 4px 0 rgba(33, 49, 47, .17);
+      font-weight: 800;
+      letter-spacing: 0;
+    }
+
+    h1 {
+      margin: 0;
+      max-width: 760px;
+      font-size: clamp(38px, 6vw, 86px);
+      line-height: .96;
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      max-width: 760px;
+      margin: 14px 0 0;
+      color: #4b5954;
+      font-size: clamp(15px, 1.4vw, 19px);
+      line-height: 1.7;
+    }
+
+    .stamp {
+      width: 138px;
+      aspect-ratio: 1;
+      display: grid;
+      place-items: center;
+      border: 3px dashed var(--coral);
+      border-radius: 50%;
+      color: var(--coral);
+      background: rgba(255,255,255,.35);
+      transform: rotate(8deg);
+      font-size: 20px;
+      font-weight: 900;
+      text-align: center;
+      line-height: 1.15;
+    }
+
+    .workspace {
+      display: block;
+    }
+
+    .map-wrap,
+    .panel {
+      border-radius: 8px;
+      background: rgba(255, 253, 239, .48);
+    }
+
+    .map-wrap {
+      position: relative;
+      min-height: 0;
+      height: min(820px, calc(100vh - 112px));
+      overflow: auto;
+      cursor: grab;
+      overscroll-behavior: contain;
+      scrollbar-color: #21312f #f5e7b6;
+    }
+
+    .map-wrap.dragging {
+      cursor: grabbing;
+      user-select: none;
+    }
+
+    .map-tools {
+      position: absolute;
+      left: 18px;
+      top: 24px;
+      right: 24px;
+      z-index: 6;
+      justify-content: space-between;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: none;
+    }
+
+    .tool-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .chip {
+      min-height: 36px;
+      border: 2px solid var(--ink);
+      border-radius: 999px;
+      padding: 6px 12px;
+      background: #fff9e8;
+      color: var(--ink);
+      box-shadow: 2px 3px 0 rgba(33, 49, 47, .12);
+      cursor: pointer;
+      font-weight: 800;
+      font-size: 14px;
+    }
+
+    .chip[aria-pressed="true"] {
+      background: var(--ink);
+      color: #fff8df;
+    }
+
+    .chip.action {
+      background: #fbdc78;
+    }
+
+    .chip.report {
+      background: #f2b3a4;
+    }
+
+    .map {
+      width: max(100%, calc(1320px * var(--zoom, 1)));
+      height: auto;
+      min-height: 0;
+      aspect-ratio: 1100 / 710;
+      display: block;
+      margin-top: 0;
+      transition: width .18s ease;
+    }
+
+    .map-title {
+      font-size: 62px;
+      font-weight: 900;
+      fill: var(--ink);
+      letter-spacing: 0;
+    }
+
+    .map-subtitle {
+      font-size: 17px;
+      font-weight: 700;
+      fill: #4b5954;
+    }
+
+    .map-kicker {
+      font-size: 15px;
+      font-weight: 900;
+      fill: var(--ink);
+    }
+
+    .cartouche {
+      filter: url(#wobble);
+    }
+
+    .district {
+      stroke: rgba(33, 49, 47, .74);
+      stroke-width: 2.4;
+      stroke-linejoin: round;
+      filter: url(#wobble);
+    }
+
+    .district-label {
+      font-size: 16px;
+      font-weight: 900;
+      fill: rgba(33, 49, 47, .74);
+      paint-order: stroke;
+      stroke: rgba(255, 248, 223, .86);
+      stroke-width: 4px;
+      stroke-linejoin: round;
+    }
+
+    .road {
+      fill: none;
+      stroke: rgba(33, 49, 47, .42);
+      stroke-width: 2.2;
+      stroke-dasharray: 7 8;
+      stroke-linecap: round;
+      filter: url(#wobble);
+    }
+
+    .road.major {
+      stroke: #fff6cf;
+      stroke-width: 15;
+      stroke-dasharray: none;
+      filter: drop-shadow(0 2px 0 rgba(33, 49, 47, .45));
+    }
+
+    .road.major-line {
+      stroke: rgba(33, 49, 47, .72);
+      stroke-width: 2.2;
+      stroke-dasharray: 10 8;
+    }
+
+    .metro {
+      fill: none;
+      stroke: #db5f5b;
+      stroke-width: 4;
+      stroke-linecap: round;
+      stroke-dasharray: 2 10;
+      filter: url(#wobble);
+    }
+
+    .water {
+      fill: rgba(94, 161, 194, .2);
+      stroke: rgba(54, 116, 151, .38);
+      stroke-width: 2;
+    }
+
+    .coast {
+      fill: none;
+      stroke: rgba(33, 49, 47, .62);
+      stroke-width: 3;
+      stroke-linecap: round;
+      filter: url(#wobble);
+    }
+
+    .landmark {
+      filter: url(#wobble);
+      pointer-events: none;
+    }
+
+    .landmark * {
+      stroke: var(--ink);
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .landmark-label {
+      font-size: 12px;
+      font-weight: 900;
+      fill: rgba(33, 49, 47, .78);
+      paint-order: stroke;
+      stroke: rgba(255, 248, 223, .9);
+      stroke-width: 3px;
+    }
+
+    .pin {
+      cursor: pointer;
+      transition: opacity .18s ease;
+    }
+
+    .pin.dim {
+      opacity: .25;
+    }
+
+    .pin:hover .toilet-bowl,
+    .pin.active .toilet-bowl {
+      fill: #fffef5;
+      stroke-width: 3;
+    }
+
+    .pin:hover .toilet-tank,
+    .pin:hover .toilet-base,
+    .pin.active .toilet-tank,
+    .pin.active .toilet-base {
+      stroke-width: 3;
+    }
+
+    .pin:hover .toilet-halo,
+    .pin.active .toilet-halo {
+      opacity: 1;
+    }
+
+    .pin-shape {
+      stroke: var(--ink);
+      stroke-width: 2.2;
+      filter: url(#wobble);
+    }
+
+    .pin text {
+      font-size: 11px;
+      font-weight: 900;
+      fill: var(--ink);
+      pointer-events: none;
+    }
+
+    .toilet-bowl,
+    .toilet-tank,
+    .toilet-base {
+      stroke: var(--ink);
+      stroke-width: 2.1;
+      stroke-linejoin: round;
+      filter: url(#wobble);
+    }
+
+    .toilet-seat {
+      fill: none;
+      stroke: var(--ink);
+      stroke-width: 2;
+    }
+
+    .toilet-number {
+      paint-order: stroke;
+      stroke: #fff8df;
+      stroke-width: 3px;
+      stroke-linejoin: round;
+    }
+
+    .pin.vote-hot .toilet-tank,
+    .pin.vote-hot .toilet-base,
+    .map-label.vote-hot .label-card {
+      fill: #ef7c67;
+    }
+
+    .pin.vote-warm .toilet-tank,
+    .pin.vote-warm .toilet-base,
+    .map-label.vote-warm .label-card {
+      fill: #f5b95a;
+    }
+
+    .pin.vote-cold .toilet-tank,
+    .pin.vote-cold .toilet-base,
+    .map-label.vote-cold .label-card {
+      fill: #8bd2c9;
+    }
+
+    .map-label {
+      cursor: pointer;
+      transition: opacity .18s ease;
+    }
+
+    .map-label.dim {
+      opacity: .25;
+    }
+
+    .map-label.active,
+    .map-label:hover {
+      opacity: 1;
+    }
+
+    .map-label.active .label-card,
+    .map-label:hover .label-card {
+      stroke-width: 2.8;
+      fill: #fffdf1;
+    }
+
+    .map-label.active .label-card.social,
+    .map-label:hover .label-card.social {
+      fill: #edf3ff;
+    }
+
+    .label-card {
+      fill: rgba(255, 248, 223, .9);
+      stroke: rgba(33, 49, 47, .72);
+      stroke-width: 1.8;
+      filter: url(#wobble);
+    }
+
+    .label-card.social {
+      fill: rgba(216, 227, 250, .9);
+    }
+
+    .label-line {
+      stroke: rgba(33, 49, 47, .56);
+      stroke-width: 1.4;
+      stroke-dasharray: 4 4;
+      stroke-linecap: round;
+    }
+
+    .label-title {
+      font-size: 12px;
+      font-weight: 900;
+      fill: var(--ink);
+      pointer-events: none;
+    }
+
+    .label-area {
+      font-size: 10px;
+      font-weight: 800;
+      fill: #65716b;
+      pointer-events: none;
+    }
+
+    .vote-badge {
+      font-size: 10px;
+      font-weight: 900;
+      fill: var(--ink);
+      pointer-events: none;
+    }
+
+    .tooltip {
+      position: absolute;
+      left: 24px;
+      bottom: 20px;
+      z-index: 8;
+      width: min(380px, calc(100% - 48px));
+      padding: 14px 16px 15px;
+      border: 2px solid var(--ink);
+      border-radius: 8px;
+      background: #fff8df;
+      box-shadow: 5px 6px 0 rgba(33, 49, 47, .16);
+      transform: rotate(-1deg);
+    }
+
+    .tooltip strong {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 19px;
+    }
+
+    .tooltip span {
+      display: inline-flex;
+      margin-bottom: 8px;
+      padding: 3px 8px;
+      border: 1.5px solid rgba(33, 49, 47, .8);
+      border-radius: 999px;
+      background: #d9efe8;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .tooltip p {
+      margin: 0;
+      color: #4f5d57;
+      line-height: 1.55;
+      font-size: 14px;
+    }
+
+    .tooltip-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+
+    .vote-button,
+    .ghost-button {
+      min-height: 34px;
+      border: 2px solid var(--ink);
+      border-radius: 999px;
+      padding: 6px 12px;
+      background: #fbdc78;
+      color: var(--ink);
+      box-shadow: 2px 3px 0 rgba(33, 49, 47, .12);
+      cursor: pointer;
+      font-weight: 900;
+    }
+
+    .ghost-button {
+      background: #fff8df;
+    }
+
+    .vote-count {
+      font-size: 13px;
+      font-weight: 900;
+      color: #53615b;
+    }
+
+    .zoom-tools {
+      position: absolute;
+      right: 24px;
+      bottom: 156px;
+      z-index: 8;
+      display: grid;
+      gap: 8px;
+    }
+
+    .zoom-tools button {
+      width: 42px;
+      height: 42px;
+      border: 2px solid var(--ink);
+      border-radius: 50%;
+      background: #fff8df;
+      box-shadow: 2px 3px 0 rgba(33, 49, 47, .13);
+      cursor: pointer;
+      font-size: 22px;
+      font-weight: 900;
+      line-height: 1;
+    }
+
+    .modal {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: none;
+      place-items: center;
+      padding: 20px;
+      background: rgba(33, 49, 47, .28);
+    }
+
+    .modal.open {
+      display: grid;
+    }
+
+    .report-card {
+      width: min(620px, 100%);
+      padding: 20px;
+      border: 2px solid var(--ink);
+      border-radius: 8px;
+      background: #fff8df;
+      box-shadow: 8px 10px 0 rgba(33, 49, 47, .18);
+    }
+
+    .report-card h2 {
+      margin: 0 0 10px;
+      font-size: 28px;
+    }
+
+    .report-card p {
+      margin: 0 0 14px;
+      color: #53615b;
+      line-height: 1.6;
+    }
+
+    .report-card textarea {
+      width: 100%;
+      min-height: 150px;
+      resize: vertical;
+      border: 2px solid rgba(33, 49, 47, .72);
+      border-radius: 8px;
+      padding: 12px;
+      background: #fffdf1;
+      color: var(--ink);
+      font: inherit;
+      line-height: 1.5;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+
+    .panel {
+      display: none;
+      flex-direction: column;
+      min-height: 680px;
+      height: 680px;
+      overflow: hidden;
+    }
+
+    .panel-head {
+      padding: 18px 18px 12px;
+      border-bottom: 2px solid rgba(33, 49, 47, .75);
+      background:
+        repeating-linear-gradient(-4deg, rgba(255,255,255,.38) 0 8px, rgba(245, 185, 90, .14) 8px 16px),
+        #f8e5a8;
+    }
+
+    .panel-title {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      margin: 0;
+      font-size: 22px;
+      line-height: 1.25;
+    }
+
+    .count {
+      flex: 0 0 auto;
+      display: grid;
+      place-items: center;
+      width: 52px;
+      height: 52px;
+      border: 2px solid var(--ink);
+      border-radius: 50%;
+      background: #fff8df;
+      font-weight: 900;
+      box-shadow: 3px 4px 0 rgba(33, 49, 47, .14);
+    }
+
+    .panel-head p {
+      margin: 10px 0 0;
+      color: #53615b;
+      line-height: 1.55;
+    }
+
+    .list {
+      overflow: auto;
+      padding: 14px;
+      scrollbar-color: #21312f #f5e7b6;
+    }
+
+    .group-title {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      margin: 10px 0 10px;
+      padding: 9px 10px;
+      border: 2px solid rgba(33, 49, 47, .78);
+      border-radius: 8px;
+      background: #cfe9d0;
+      font-weight: 900;
+      box-shadow: 2px 3px 0 rgba(33, 49, 47, .12);
+    }
+
+    .group-title.social {
+      background: #d8e3fa;
+    }
+
+    .place {
+      position: relative;
+      display: grid;
+      grid-template-columns: 34px 1fr;
+      gap: 10px;
+      width: 100%;
+      margin: 0 0 10px;
+      padding: 10px 10px 10px 9px;
+      border: 2px solid rgba(33, 49, 47, .54);
+      border-radius: 8px;
+      background: rgba(255,255,255,.42);
+      color: var(--ink);
+      text-align: left;
+      cursor: pointer;
+      transition: transform .16s ease, background .16s ease, border-color .16s ease;
+    }
+
+    .place:hover,
+    .place.active {
+      transform: translateX(4px) rotate(-.4deg);
+      border-color: var(--ink);
+      background: #fffdf1;
+    }
+
+    .num {
+      display: grid;
+      place-items: center;
+      width: 30px;
+      height: 30px;
+      border: 2px solid var(--ink);
+      border-radius: 50%;
+      background: var(--sun);
+      font-size: 13px;
+      font-weight: 900;
+    }
+
+    .place.social .num {
+      background: var(--blue);
+    }
+
+    .place-name {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 15px;
+      font-weight: 900;
+      line-height: 1.35;
+    }
+
+    .place-addr {
+      display: block;
+      color: #5d6964;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .legend {
+      position: absolute;
+      right: 24px;
+      bottom: 24px;
+      z-index: 7;
+      display: grid;
+      gap: 8px;
+      width: 190px;
+      padding: 12px;
+      border: 2px solid rgba(33, 49, 47, .74);
+      border-radius: 8px;
+      background: rgba(255, 248, 223, .88);
+      box-shadow: 4px 5px 0 rgba(33, 49, 47, .12);
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 17px;
+      height: 17px;
+      border: 2px solid var(--ink);
+      border-radius: 4px 4px 9px 9px;
+      transform: rotate(0);
+    }
+
+    .dot.muni {
+      background: var(--sun);
+    }
+
+    .dot.social {
+      background: var(--blue);
+    }
+
+    .note-strip {
+      display: none;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    .note {
+      min-height: 92px;
+      padding: 13px;
+      border: 2px solid rgba(33, 49, 47, .7);
+      border-radius: 8px;
+      background: rgba(255,255,255,.42);
+      box-shadow: 3px 4px 0 rgba(33, 49, 47, .1);
+      transform: rotate(var(--r));
+    }
+
+    .note b {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 16px;
+    }
+
+    .note span {
+      color: #58665f;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 1040px) {
+      .workspace {
+        display: block;
+      }
+
+      .panel,
+      .map-wrap {
+        min-height: auto;
+        height: auto;
+      }
+
+      .map,
+      .map-wrap {
+        min-height: 0;
+      }
+
+      .list {
+        max-height: 560px;
+      }
+
+      .note-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 680px) {
+      .page {
+        padding: 12px;
+      }
+
+      .flipbook {
+        min-height: calc(100vh - 24px);
+        padding: 16px;
+      }
+
+      .flipbook::after {
+        width: 66px;
+        height: 66px;
+      }
+
+      header {
+        grid-template-columns: 1fr;
+        padding-right: 48px;
+      }
+
+      .stamp {
+        width: 96px;
+        position: absolute;
+        right: 0;
+        top: 26px;
+        font-size: 15px;
+      }
+
+      .map,
+      .map-wrap {
+        min-height: 0;
+      }
+
+      .map-tools {
+        left: 10px;
+        right: 10px;
+      }
+
+      .chip {
+        min-height: 34px;
+        padding-inline: 9px;
+        font-size: 12px;
+      }
+
+      .tooltip {
+        left: 12px;
+        bottom: 12px;
+        width: calc(100% - 24px);
+      }
+
+      .legend {
+        right: 12px;
+        bottom: 12px;
+        width: 164px;
+      }
+
+      .zoom-tools {
+        right: 12px;
+        bottom: 148px;
+      }
+
+      .note-strip {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="flipbook" aria-label="深圳厕所必拉榜手绘地图">
+      <header>
+        <div>
+          <div class="kicker">2026 手绘收藏版</div>
+          <h1>深圳厕所必拉榜</h1>
+          <p class="subtitle">25 座“公厕天花板”散落在公园、交通枢纽、商圈、口岸与机场。点开地图上的小贴纸，找找离你最近的那一间。</p>
+        </div>
+        <div class="stamp">TOP<br>25<br>WC</div>
+      </header>
+
+      <div class="workspace">
+        <section class="map-wrap" aria-label="深圳手绘地图">
+          <div class="map-tools" role="toolbar" aria-label="筛选榜单类型">
+            <div class="tool-group">
+              <button class="chip report" id="reportBtn" type="button">屎坑提报</button>
+            </div>
+            <div class="tool-group">
+              <button class="chip" type="button" data-filter="all" aria-pressed="true">全部 25</button>
+              <button class="chip" type="button" data-filter="市政与公园" aria-pressed="false">市政与公园 15</button>
+              <button class="chip" type="button" data-filter="社会公厕" aria-pressed="false">社会公厕 10</button>
+            </div>
+          </div>
+
+          <svg class="map" viewBox="0 0 1100 710" role="img" aria-label="深圳市手绘地图与厕所点位">
+            <defs>
+              <filter id="wobble">
+                <feTurbulence type="fractalNoise" baseFrequency="0.012" numOctaves="2" seed="4" result="noise"/>
+                <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.4"/>
+              </filter>
+              <pattern id="paperDots" width="12" height="12" patternUnits="userSpaceOnUse">
+                <circle cx="2" cy="2" r="1" fill="rgba(33,49,47,.08)"/>
+              </pattern>
+            </defs>
+
+            <rect width="1100" height="710" fill="url(#paperDots)" opacity=".55"/>
+            <g class="cartouche" transform="translate(34 34) rotate(-1)">
+              <path d="M0 0 H590 C616 0 634 18 634 45 V126 C634 151 617 166 590 166 H0 C18 132 18 35 0 0 Z" fill="rgba(255,248,223,.86)" stroke="#21312f" stroke-width="2.4"/>
+              <rect x="22" y="18" width="148" height="34" rx="17" fill="#fbdc78" stroke="#21312f" stroke-width="2.2"/>
+              <text class="map-kicker" x="42" y="41">2026 手绘收藏版</text>
+              <text class="map-title" x="24" y="104">深圳厕所必拉榜</text>
+              <text class="map-subtitle" x="28" y="137">25 座“公厕天花板”散落在公园、交通枢纽、商圈、口岸与机场</text>
+            </g>
+            <g class="cartouche" transform="translate(934 42) rotate(7)">
+              <circle cx="52" cy="52" r="50" fill="rgba(255,248,223,.62)" stroke="#e97d67" stroke-width="2.8" stroke-dasharray="6 5"/>
+              <text x="52" y="43" text-anchor="middle" fill="#e97d67" font-size="18" font-weight="900">TOP</text>
+              <text x="52" y="65" text-anchor="middle" fill="#e97d67" font-size="22" font-weight="900">25</text>
+              <text x="52" y="87" text-anchor="middle" fill="#e97d67" font-size="18" font-weight="900">WC</text>
+            </g>
+            <path class="water" d="M18 555 C165 505 256 572 373 544 C516 511 612 562 735 530 C824 507 900 470 970 493 L970 700 L18 700 Z"/>
+            <path class="coast" d="M30 538 C86 518 132 520 182 537 C247 559 297 552 363 531 C444 505 501 515 575 536 C648 557 705 545 772 520 C842 494 901 472 960 486"/>
+            <path fill="none" stroke="rgba(54,116,151,.35)" stroke-width="2" stroke-linecap="round" stroke-dasharray="10 12" d="M42 590 C145 560 235 606 343 580 C470 549 565 600 708 568 C796 548 874 516 948 534"/>
+            <text x="56" y="625" class="district-label" transform="rotate(-6 56 625)">深圳湾 / 大鹏湾</text>
+
+            <path class="district" fill="#d8e4a8" d="M70 230 C126 192 185 181 235 198 C284 215 305 260 286 303 C266 348 207 365 148 353 C89 341 40 287 70 230 Z"/>
+            <path class="district" fill="#c6e1bd" d="M222 180 C282 137 358 132 411 174 C455 209 453 273 411 313 C363 360 289 344 262 299 C239 259 199 214 222 180 Z"/>
+            <path class="district" fill="#f2da93" d="M374 201 C427 151 510 148 560 190 C605 229 590 299 540 336 C497 368 427 352 386 311 C356 281 337 236 374 201 Z"/>
+            <path class="district" fill="#badedb" d="M523 174 C589 129 671 140 710 198 C747 251 707 324 642 341 C580 356 521 315 503 260 C491 222 492 196 523 174 Z"/>
+            <path class="district" fill="#eab2a0" d="M674 208 C739 167 823 183 857 243 C887 297 854 359 789 377 C721 396 660 359 646 304 C638 266 639 230 674 208 Z"/>
+            <path class="district" fill="#c7c1e5" d="M122 335 C183 302 262 331 284 389 C309 453 249 506 171 496 C104 488 59 429 82 377 C91 357 104 344 122 335 Z"/>
+            <path class="district" fill="#bcd5ef" d="M287 333 C344 307 418 331 438 386 C461 448 402 500 331 493 C264 486 224 431 246 377 C254 358 267 344 287 333 Z"/>
+            <path class="district" fill="#d6e7a1" d="M444 334 C506 297 589 320 612 381 C637 447 578 505 501 498 C431 491 388 435 410 381 C418 359 429 345 444 334 Z"/>
+            <path class="district" fill="#e6c4a1" d="M607 350 C664 309 747 326 778 384 C810 444 765 504 689 507 C622 510 563 462 571 405 C574 381 588 364 607 350 Z"/>
+            <path class="district" fill="#bfe0cb" d="M768 362 C832 327 915 352 938 416 C960 476 906 532 829 523 C759 515 714 461 735 407 C743 385 752 371 768 362 Z"/>
+
+            <path class="road major" d="M82 315 C190 270 309 279 408 321 C518 368 601 373 713 335 C804 304 870 326 930 386"/>
+            <path class="road major-line" d="M82 315 C190 270 309 279 408 321 C518 368 601 373 713 335 C804 304 870 326 930 386"/>
+            <path class="road major" d="M122 455 C229 415 329 420 431 442 C550 468 665 462 792 423"/>
+            <path class="road major-line" d="M122 455 C229 415 329 420 431 442 C550 468 665 462 792 423"/>
+            <path class="road" d="M267 174 C315 238 345 318 334 486"/>
+            <path class="road" d="M542 166 C535 247 540 339 506 492"/>
+            <path class="road" d="M724 212 C758 274 777 355 763 493"/>
+            <path class="metro" d="M104 292 C206 250 314 268 430 304 C545 340 625 342 725 310 C814 282 878 307 927 361"/>
+            <path class="metro" d="M256 505 C326 452 392 425 480 405 C565 385 645 390 744 430"/>
+
+            <g class="landmark" transform="translate(85 176) rotate(-8)">
+              <path d="M0 29 L55 29 L47 46 L9 46 Z" fill="#d8e3fa" stroke-width="2.2"/>
+              <path d="M9 16 L42 26 L12 33 Z" fill="#fff8df" stroke-width="2.2"/>
+              <path d="M28 3 L70 20 L28 28 Z" fill="#fff8df" stroke-width="2.2"/>
+              <circle cx="16" cy="49" r="4" fill="#21312f" stroke-width="0"/>
+              <circle cx="44" cy="49" r="4" fill="#21312f" stroke-width="0"/>
+              <text x="-2" y="66" class="landmark-label" transform="rotate(8)">宝安机场</text>
+            </g>
+
+            <g class="landmark" transform="translate(278 238) rotate(4)">
+              <rect x="0" y="7" width="48" height="34" rx="5" fill="#f4d67d" stroke-width="2.2"/>
+              <path d="M9 41 L39 41 L39 51 L9 51 Z" fill="#fff8df" stroke-width="2.2"/>
+              <path d="M12 20 L36 20 M12 29 L36 29" fill="none" stroke-width="2"/>
+              <text x="-4" y="67" class="landmark-label" transform="rotate(-4)">万象天地</text>
+            </g>
+
+            <g class="landmark" transform="translate(430 198) rotate(-3)">
+              <path d="M8 46 L19 14 L30 46 Z" fill="#d8e3fa" stroke-width="2.2"/>
+              <path d="M32 46 L43 6 L55 46 Z" fill="#badedb" stroke-width="2.2"/>
+              <path d="M3 46 L61 46" fill="none" stroke-width="2.2"/>
+              <circle cx="31" cy="27" r="5" fill="#f5b95a" stroke-width="2"/>
+              <text x="-8" y="65" class="landmark-label" transform="rotate(3)">市民中心</text>
+            </g>
+
+            <g class="landmark" transform="translate(556 198) rotate(7)">
+              <path d="M0 42 C13 16 43 11 58 40" fill="#c6e1bd" stroke-width="2.2"/>
+              <path d="M15 38 C19 24 32 20 44 34" fill="#8dbd6f" stroke-width="2"/>
+              <path d="M18 43 L11 53 M37 42 L43 54" fill="none" stroke-width="2"/>
+              <text x="-6" y="69" class="landmark-label" transform="rotate(-7)">仙湖</text>
+            </g>
+
+            <g class="landmark" transform="translate(754 330) rotate(-5)">
+              <path d="M0 37 C18 20 39 23 55 37" fill="#f5d77e" stroke-width="2.2"/>
+              <path d="M3 45 C20 39 35 51 53 44" fill="none" stroke="#5ea1c2" stroke-width="3"/>
+              <circle cx="46" cy="11" r="8" fill="#f5b95a" stroke-width="2"/>
+              <path d="M46 -4 L46 2 M46 20 L46 27 M31 11 L37 11 M55 11 L62 11" fill="none" stroke-width="2"/>
+              <text x="-8" y="66" class="landmark-label" transform="rotate(5)">大梅沙</text>
+            </g>
+
+            <g class="landmark" transform="translate(622 274) rotate(3)">
+              <rect x="3" y="15" width="54" height="34" rx="4" fill="#fff8df" stroke-width="2.2"/>
+              <path d="M11 15 L11 49 M49 15 L49 49 M3 29 L57 29" fill="none" stroke-width="2"/>
+              <path d="M21 5 L39 5 L34 15 L26 15 Z" fill="#e97d67" stroke-width="2.2"/>
+              <text x="-4" y="68" class="landmark-label" transform="rotate(-3)">莲塘口岸</text>
+            </g>
+
+            <g class="landmark" transform="translate(166 382) rotate(-6)">
+              <circle cx="17" cy="25" r="16" fill="#8dbd6f" stroke-width="2.2"/>
+              <circle cx="41" cy="26" r="18" fill="#c6e1bd" stroke-width="2.2"/>
+              <path d="M22 42 L18 58 M42 43 L46 59" fill="none" stroke-width="2"/>
+              <text x="-2" y="76" class="landmark-label" transform="rotate(6)">科学公园</text>
+            </g>
+
+            <g class="landmark" transform="translate(810 405) rotate(5)">
+              <path d="M6 51 C12 31 24 19 40 10 C55 24 65 38 68 55 Z" fill="#c6e1bd" stroke-width="2.2"/>
+              <path d="M23 48 C31 34 42 32 54 49" fill="#8bd2c9" stroke-width="2"/>
+              <path d="M17 56 C31 51 45 61 62 55" fill="none" stroke="#5ea1c2" stroke-width="2.5"/>
+              <text x="-4" y="78" class="landmark-label" transform="rotate(-5)">大鹏湿地</text>
+            </g>
+
+            <text x="135" y="284" class="district-label">宝安</text>
+            <text x="303" y="249" class="district-label">南山</text>
+            <text x="449" y="263" class="district-label">福田</text>
+            <text x="594" y="253" class="district-label">罗湖</text>
+            <text x="742" y="289" class="district-label">盐田</text>
+            <text x="159" y="423" class="district-label">光明</text>
+            <text x="329" y="419" class="district-label">龙华</text>
+            <text x="501" y="424" class="district-label">龙岗</text>
+            <text x="672" y="438" class="district-label">坪山</text>
+            <text x="827" y="454" class="district-label">大鹏</text>
+
+            <g id="mapLabels"></g>
+            <g id="pins"></g>
+          </svg>
+
+          <div class="legend" aria-label="地图图例">
+            <div class="legend-row"><i class="dot muni"></i>市政与公园公厕</div>
+            <div class="legend-row"><i class="dot social"></i>社会公厕</div>
+            <div class="legend-row">红色高票 · 青色低票</div>
+          </div>
+
+          <div class="zoom-tools" aria-label="地图缩放">
+            <button id="zoomIn" type="button" aria-label="放大地图">+</button>
+            <button id="zoomOut" type="button" aria-label="缩小地图">-</button>
+            <button id="zoomReset" type="button" aria-label="重置地图">1</button>
+          </div>
+
+          <aside class="tooltip" aria-live="polite">
+            <strong id="tipName">田面公厕</strong>
+            <span id="tipType">市政与公园</span>
+            <p id="tipAddr">福田区华富街道深圳中心公园-C2区</p>
+            <div class="tooltip-actions">
+              <button class="vote-button" id="voteBtn" type="button">投它一票</button>
+              <span class="vote-count" id="voteCount">0 票</span>
+            </div>
+          </aside>
+        </section>
+
+        <aside class="panel" aria-label="厕所必拉榜名单">
+          <div class="panel-head">
+            <h2 class="panel-title">上榜清单 <span class="count">25</span></h2>
+            <p>按榜单类别收纳，点击任意条目，地图会帮你把它“圈出来”。</p>
+          </div>
+          <div class="list" id="placeList"></div>
+        </aside>
+      </div>
+
+      <div class="note-strip" aria-label="榜单场景">
+        <div class="note" style="--r:-1.5deg"><b>公园散步线</b><span>中心公园、笔架山、桂湾、公园湿地，适合边逛边收藏。</span></div>
+        <div class="note" style="--r:1.2deg"><b>通勤救急线</b><span>黄木岗、岗厦北、口岸、机场，赶路途中也能从容一点。</span></div>
+        <div class="note" style="--r:-.7deg"><b>商圈补给线</b><span>万象天地、中心书城、光明大仟里，逛街中场很友好。</span></div>
+        <div class="note" style="--r:1.6deg"><b>山海远足线</b><span>大梅沙、仙湖、大鹏湿地，深圳的自然路线也在榜上。</span></div>
+      </div>
+    </section>
+  </main>
+
+  <div class="modal" id="reportModal" role="dialog" aria-modal="true" aria-labelledby="reportTitle">
+    <div class="report-card">
+      <h2 id="reportTitle">屎坑提报</h2>
+      <p>用自然语言写下你想新增的必拉榜。比如：南山区人才公园东门有个海风马桶，位置在星光桥附近，干净、有纸、排队少。</p>
+      <textarea id="reportText" placeholder="写下厕所名字、区域、位置、推荐理由..."></textarea>
+      <div class="modal-actions">
+        <button class="ghost-button" id="cancelReport" type="button">取消</button>
+        <button class="vote-button" id="submitReport" type="button">加入地图</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const basePlaces = [
+      { id: 1, type: "市政与公园", name: "田面公厕", addr: "福田区华富街道深圳中心公园-C2区", x: 474, y: 244 },
+      { id: 2, type: "市政与公园", name: "笔架山公园桉树5号公厕", addr: "福田区笔架山公园内，公园北门入园后沿主道向南门方向行进，途中会经过。", x: 493, y: 219 },
+      { id: 3, type: "市政与公园", name: "大梅沙驿站公厕", addr: "盐田区大梅沙海滨栈道（盐田区图书馆附近）", x: 804, y: 318 },
+      { id: 4, type: "市政与公园", name: "坪地公园公厕", addr: "龙岗区振兴路附近坪地公园（公园东门附近）", x: 548, y: 443 },
+      { id: 5, type: "市政与公园", name: "大鹏新区银叶树湿地公园停车场公厕", addr: "大鹏新区银叶树湿地公园停车场", x: 858, y: 444 },
+      { id: 6, type: "市政与公园", name: "汤坑水公园公厕", addr: "坪山区黄竹坑路与农科中兴路交叉路口东北侧", x: 677, y: 417 },
+      { id: 7, type: "市政与公园", name: "科技公园公厕", addr: "南山区科技公园入口", x: 314, y: 292 },
+      { id: 8, type: "市政与公园", name: "科学公园水能剧场公厕", addr: "光明区中泰街世峰科技园东侧约180米", x: 160, y: 405 },
+      { id: 9, type: "市政与公园", name: "大浪劳动者广场公厕", addr: "龙华区华兴路29号（大浪城市志愿服务站附近）", x: 333, y: 397 },
+      { id: 10, type: "市政与公园", name: "沙井公园东面公厕", addr: "宝安区沙井公园西门附近", x: 138, y: 246 },
+      { id: 11, type: "市政与公园", name: "人民公园4号公厕", addr: "罗湖区人民月季书吧附近", x: 608, y: 244 },
+      { id: 12, type: "市政与公园", name: "大运天地太空舱公厕", addr: "龙岗区大运天地麦当劳北侧", x: 507, y: 407 },
+      { id: 13, type: "市政与公园", name: "龙岗区回龙埔消防主题公园公厕", addr: "龙岗区回龙埔消防主题公园", x: 530, y: 384 },
+      { id: 14, type: "市政与公园", name: "宝安区松福大道与新沙路路口公厕", addr: "宝安区松福大道与新沙路路口", x: 115, y: 285 },
+      { id: 15, type: "市政与公园", name: "桂湾公园公厕", addr: "南山区桂湾公园5号门附近", x: 277, y: 318 },
+      { id: 16, type: "社会公厕", name: "黄木岗综合交通枢纽负二层公厕", addr: "黄木岗综合交通枢纽负二层", x: 510, y: 262 },
+      { id: 17, type: "社会公厕", name: "岗厦北地铁7号口公厕", addr: "岗厦北地铁7号口", x: 463, y: 285 },
+      { id: 18, type: "社会公厕", name: "中心书城南区公厕", addr: "深圳中心书城南区", x: 445, y: 269 },
+      { id: 19, type: "社会公厕", name: "莲塘口岸旅检楼二层平台南公厕", addr: "莲塘口岸旅检楼二层平台南侧", x: 666, y: 280 },
+      { id: 20, type: "社会公厕", name: "深圳口岸同乐检查站公厕", addr: "深圳口岸同乐检查站", x: 238, y: 295 },
+      { id: 21, type: "社会公厕", name: "坪山街道便民服务中心公厕", addr: "坪山街道便民服务中心", x: 704, y: 452 },
+      { id: 22, type: "社会公厕", name: "万象天地里巷公厕", addr: "南山区万象天地里巷", x: 295, y: 271 },
+      { id: 23, type: "社会公厕", name: "光明大仟里B区负一层公厕", addr: "光明大仟里B区负一层", x: 185, y: 438 },
+      { id: 24, type: "社会公厕", name: "深圳宝安国际机场T3航站楼公厕", addr: "深圳宝安国际机场T3航站楼", x: 90, y: 205 },
+      { id: 25, type: "社会公厕", name: "仙湖植物园天上人间公厕", addr: "仙湖植物园天上人间景区", x: 641, y: 219 }
+    ];
+
+    const colors = {
+      "市政与公园": "#f5b95a",
+      "社会公厕": "#6e9fd8"
+    };
+
+    const defaultVotes = {
+      1: 168, 2: 132, 3: 188, 4: 54, 5: 76, 6: 61, 7: 143, 8: 47, 9: 72, 10: 92,
+      11: 126, 12: 159, 13: 68, 14: 83, 15: 111, 16: 137, 17: 153, 18: 171, 19: 97,
+      20: 58, 21: 45, 22: 164, 23: 52, 24: 199, 25: 89
+    };
+
+    const pins = document.querySelector("#pins");
+    const mapLabels = document.querySelector("#mapLabels");
+    const list = document.querySelector("#placeList");
+    const tipName = document.querySelector("#tipName");
+    const tipType = document.querySelector("#tipType");
+    const tipAddr = document.querySelector("#tipAddr");
+    const voteBtn = document.querySelector("#voteBtn");
+    const voteCount = document.querySelector("#voteCount");
+    const mapWrap = document.querySelector(".map-wrap");
+    const map = document.querySelector(".map");
+    const reportModal = document.querySelector("#reportModal");
+    const reportText = document.querySelector("#reportText");
+    const reportBtn = document.querySelector("#reportBtn");
+    const zoomIn = document.querySelector("#zoomIn");
+    const zoomOut = document.querySelector("#zoomOut");
+    const zoomReset = document.querySelector("#zoomReset");
+    let places = [...basePlaces, ...loadUserPlaces()];
+    let votes = { ...defaultVotes, ...loadVotes() };
+    let activeId = 1;
+    let currentFilter = "all";
+    let zoom = 1;
+
+    const labelPositions = {
+      1: [377, 181],
+      2: [471, 147],
+      3: [835, 258],
+      4: [500, 502],
+      5: [850, 520],
+      6: [620, 474],
+      7: [292, 340],
+      8: [62, 409],
+      9: [292, 459],
+      10: [45, 252],
+      11: [596, 158],
+      12: [413, 452],
+      13: [536, 348],
+      14: [37, 315],
+      15: [230, 355],
+      16: [512, 313],
+      17: [388, 316],
+      18: [350, 254],
+      19: [683, 315],
+      20: [174, 264],
+      21: [700, 514],
+      22: [250, 209],
+      23: [158, 508],
+      24: [34, 154],
+      25: [655, 169]
+    };
+
+    function loadVotes() {
+      try {
+        return JSON.parse(localStorage.getItem("shenzhen_toilet_votes") || "{}");
+      } catch {
+        return {};
+      }
+    }
+
+    function saveVotes() {
+      localStorage.setItem("shenzhen_toilet_votes", JSON.stringify(votes));
+    }
+
+    function loadUserPlaces() {
+      try {
+        return JSON.parse(localStorage.getItem("shenzhen_toilet_reports") || "[]");
+      } catch {
+        return [];
+      }
+    }
+
+    function saveUserPlaces() {
+      const reports = places.filter(place => place.userAdded);
+      localStorage.setItem("shenzhen_toilet_reports", JSON.stringify(reports));
+    }
+
+    function voteTier(place) {
+      const count = votes[place.id] || 0;
+      if (count >= 150) return "vote-hot";
+      if (count >= 80) return "vote-warm";
+      return "vote-cold";
+    }
+
+    function setZoom(nextZoom) {
+      const previousWidth = map.getBoundingClientRect().width;
+      const centerX = mapWrap.scrollLeft + mapWrap.clientWidth / 2;
+      const centerY = mapWrap.scrollTop + mapWrap.clientHeight / 2;
+      zoom = Math.max(.72, Math.min(2.2, nextZoom));
+      map.style.width = `max(100%, ${Math.round(1320 * zoom)}px)`;
+      renderPins();
+      renderMapLabels();
+      selectPlace(activeId, true);
+      applyFilter(currentFilter);
+      requestAnimationFrame(() => {
+        const nextWidth = map.getBoundingClientRect().width;
+        const ratio = nextWidth / previousWidth;
+        mapWrap.scrollLeft = centerX * ratio - mapWrap.clientWidth / 2;
+        mapWrap.scrollTop = centerY * ratio - mapWrap.clientHeight / 2;
+      });
+    }
+
+    function overlayScale() {
+      return Math.max(.46, Math.min(1.18, 1 / zoom));
+    }
+
+    function focusOnPlace(place) {
+      const scale = map.getBoundingClientRect().width / 1100;
+      mapWrap.scrollTo({
+        left: Math.max(0, place.x * scale - mapWrap.clientWidth / 2),
+        top: Math.max(0, place.y * scale - mapWrap.clientHeight / 2),
+        behavior: "smooth"
+      });
+    }
+
+    function shortName(name) {
+      return name
+        .replace("深圳宝安国际机场T3航站楼", "宝安机场T3")
+        .replace("黄木岗综合交通枢纽负二层", "黄木岗枢纽")
+        .replace("笔架山公园桉树5号", "笔架山桉树5号")
+        .replace("大鹏新区银叶树湿地公园停车场", "银叶树湿地")
+        .replace("龙岗区回龙埔消防主题公园", "回龙埔消防公园")
+        .replace("宝安区松福大道与新沙路路口", "松福大道口")
+        .replace("莲塘口岸旅检楼二层平台南", "莲塘口岸")
+        .replace("深圳口岸同乐检查站", "同乐检查站")
+        .replace("光明大仟里B区负一层", "光明大仟里")
+        .replace("仙湖植物园天上人间", "仙湖天上人间")
+        .replace("科学公园水能剧场", "科学公园水能剧场")
+        .replace("大浪劳动者广场", "大浪劳动者广场")
+        .replace("公厕", "");
+    }
+
+    function areaFromAddress(addr) {
+      const match = addr.match(/(福田区|南山区|盐田区|龙岗区|坪山区|光明区|龙华区|宝安区|罗湖区|大鹏新区)/);
+      return match ? match[1] : "深圳";
+    }
+
+    function pinTemplate(place) {
+      const fill = colors[place.type];
+      const s = overlayScale();
+      return `
+        <g class="pin ${voteTier(place)}" data-id="${place.id}" data-type="${place.type}" transform="translate(${place.x} ${place.y}) scale(${s})" tabindex="0" role="button" aria-label="${place.name}">
+          <circle class="toilet-halo" cx="2" cy="1" r="31" fill="${fill}" opacity="0" stroke="#21312f" stroke-width="2" stroke-dasharray="5 5"/>
+          <ellipse cx="1" cy="29" rx="22" ry="5" fill="rgba(33,49,47,.18)" stroke="none"/>
+          <rect class="toilet-tank" x="-22" y="-28" width="27" height="20" rx="4" fill="${fill}"/>
+          <circle cx="-16" cy="-20" r="2.2" fill="#fff8df" stroke="#21312f" stroke-width="1.3"/>
+          <path class="toilet-bowl" d="M-5 -12 H22 C25 -12 27 -9 26 -5 C24 8 17 17 5 18 C-8 19 -17 12 -18 1 C-19 -7 -14 -12 -5 -12 Z" fill="#fff8df"/>
+          <ellipse class="toilet-seat" cx="4" cy="1" rx="14" ry="9"/>
+          <path class="toilet-base" d="M3 17 C1 23 -3 25 -11 25 L-11 31 L21 31 L21 25 C14 25 10 22 9 17 Z" fill="${fill}"/>
+          <circle cx="22" cy="-21" r="11" fill="${fill}" stroke="#21312f" stroke-width="2"/>
+          <text class="toilet-number" x="22" y="-17" text-anchor="middle">${place.id}</text>
+        </g>
+      `;
+    }
+
+    function renderPins() {
+      pins.innerHTML = places.map(pinTemplate).join("");
+      document.querySelectorAll(".pin").forEach(pin => {
+        pin.addEventListener("click", () => selectPlace(Number(pin.dataset.id)));
+        pin.addEventListener("keydown", event => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            selectPlace(Number(pin.dataset.id));
+          }
+        });
+      });
+    }
+
+    function labelTemplate(place) {
+      const [lx, ly] = labelPositions[place.id] || [Math.min(990, place.x + 28), Math.max(28, place.y - 52)];
+      const name = shortName(place.name);
+      const width = Math.max(70, Math.min(142, name.length * 12 + 38));
+      const social = place.type === "社会公厕";
+      const s = overlayScale();
+      return `
+        <g class="map-label ${voteTier(place)}" data-id="${place.id}" data-type="${place.type}" transform="translate(${lx} ${ly}) scale(${s})" tabindex="0" role="button" aria-label="${place.name}">
+          <rect class="label-card ${social ? "social" : ""}" x="0" y="0" width="${width}" height="38" rx="8"/>
+          <text class="label-title" x="10" y="16">${place.id}. ${name}</text>
+          <text class="label-area" x="10" y="31">${areaFromAddress(place.addr)} · ${place.type}</text>
+          <text class="vote-badge" x="${width - 10}" y="16" text-anchor="end">${votes[place.id] || 0}票</text>
+        </g>
+      `;
+    }
+
+    function renderMapLabels() {
+      mapLabels.innerHTML = places.map(labelTemplate).join("");
+      document.querySelectorAll(".map-label").forEach(label => {
+        label.addEventListener("click", () => selectPlace(Number(label.dataset.id)));
+        label.addEventListener("keydown", event => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            selectPlace(Number(label.dataset.id));
+          }
+        });
+      });
+    }
+
+    function updateFilterCounts() {
+      const allButton = document.querySelector('[data-filter="all"]');
+      const muniButton = document.querySelector('[data-filter="市政与公园"]');
+      const socialButton = document.querySelector('[data-filter="社会公厕"]');
+      allButton.textContent = `全部 ${places.length}`;
+      muniButton.textContent = `市政与公园 ${places.filter(place => place.type === "市政与公园").length}`;
+      socialButton.textContent = `社会公厕 ${places.filter(place => place.type === "社会公厕").length}`;
+    }
+
+    function placeButton(place) {
+      return `
+        <button class="place ${place.type === "社会公厕" ? "social" : ""}" type="button" data-id="${place.id}" data-type="${place.type}">
+          <span class="num">${place.id}</span>
+          <span>
+            <span class="place-name">${place.name}</span>
+            <span class="place-addr">${place.addr}</span>
+          </span>
+        </button>
+      `;
+    }
+
+    function renderList() {
+      const groups = [
+        ["市政与公园", places.filter(place => place.type === "市政与公园")],
+        ["社会公厕", places.filter(place => place.type === "社会公厕")]
+      ];
+      list.innerHTML = groups.map(([title, items]) => `
+        <div class="group-title ${title === "社会公厕" ? "social" : ""}">${title}公厕（${items.length}座）</div>
+        ${items.map(placeButton).join("")}
+      `).join("");
+      document.querySelectorAll(".place").forEach(item => {
+        item.addEventListener("click", () => selectPlace(Number(item.dataset.id), true));
+      });
+    }
+
+    function selectPlace(id, fromList = false) {
+      activeId = id;
+      const place = places.find(item => item.id === id);
+      tipName.textContent = place.name;
+      tipType.textContent = place.type;
+      tipAddr.textContent = place.addr;
+      voteCount.textContent = `${votes[place.id] || 0} 票`;
+
+      document.querySelectorAll(".pin").forEach(pin => {
+        pin.classList.toggle("active", Number(pin.dataset.id) === id);
+      });
+      document.querySelectorAll(".map-label").forEach(label => {
+        label.classList.toggle("active", Number(label.dataset.id) === id);
+      });
+      document.querySelectorAll(".place").forEach(item => {
+        item.classList.toggle("active", Number(item.dataset.id) === id);
+      });
+
+      if (!fromList) {
+        const listItem = document.querySelector(`.place[data-id="${id}"]`);
+        listItem?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }
+    }
+
+    function applyFilter(filter) {
+      currentFilter = filter;
+      document.querySelectorAll(".chip[data-filter]").forEach(button => {
+        button.setAttribute("aria-pressed", String(button.dataset.filter === filter));
+      });
+      document.querySelectorAll(".pin, .place, .map-label").forEach(item => {
+        const visible = filter === "all" || item.dataset.type === filter;
+        item.classList.toggle("dim", !visible);
+        if (item.classList.contains("place")) item.hidden = !visible;
+      });
+      const active = places.find(place => place.id === activeId);
+      if (filter !== "all" && active.type !== filter) {
+        const next = places.find(place => place.type === filter);
+        selectPlace(next.id);
+      }
+    }
+
+    function parseReport(text) {
+      const clean = text.replace(/\s+/g, " ").trim();
+      const area = (clean.match(/(福田区|南山区|盐田区|龙岗区|坪山区|光明区|龙华区|宝安区|罗湖区|大鹏新区)/) || ["深圳"])[0];
+      const nameMatch = clean.match(/([\u4e00-\u9fa5A-Za-z0-9·]{2,24}(?:公厕|厕所|马桶|洗手间))/);
+      const name = nameMatch ? nameMatch[1] : `${area}新提报必拉马桶`;
+      const addrMatch = clean.match(/(?:位置|地址|在|位于|靠近|附近)[：: ]?([^，。；;]{2,34})/);
+      const addr = `${area}${addrMatch ? addrMatch[1] : clean.slice(0, 36)}`;
+      return { name, addr };
+    }
+
+    function nextReportPoint() {
+      const reported = places.filter(place => place.userAdded).length;
+      const slots = [
+        [950, 222], [1020, 326], [930, 455], [790, 550], [610, 558],
+        [430, 552], [255, 555], [72, 506], [100, 116], [760, 124]
+      ];
+      const [x, y] = slots[reported % slots.length];
+      return { x, y };
+    }
+
+    function addReport() {
+      const text = reportText.value.trim();
+      if (!text) return;
+      const parsed = parseReport(text);
+      const point = nextReportPoint();
+      const id = Math.max(...places.map(place => place.id)) + 1;
+      const place = {
+        id,
+        type: "社会公厕",
+        name: parsed.name,
+        addr: `${parsed.addr}｜提报：${text.slice(0, 48)}`,
+        x: point.x,
+        y: point.y,
+        userAdded: true
+      };
+      places.push(place);
+      votes[id] = 1;
+      saveVotes();
+      saveUserPlaces();
+      reportText.value = "";
+      reportModal.classList.remove("open");
+      renderPins();
+      renderMapLabels();
+      renderList();
+      selectPlace(id, true);
+      updateFilterCounts();
+      applyFilter("all");
+      focusOnPlace(place);
+    }
+
+    function enableDragPan() {
+      let dragging = false;
+      let startX = 0;
+      let startY = 0;
+      let startLeft = 0;
+      let startTop = 0;
+
+      mapWrap.addEventListener("pointerdown", event => {
+        if (event.target.closest("button, textarea, .tooltip, .legend")) return;
+        dragging = true;
+        startX = event.clientX;
+        startY = event.clientY;
+        startLeft = mapWrap.scrollLeft;
+        startTop = mapWrap.scrollTop;
+        mapWrap.classList.add("dragging");
+        mapWrap.setPointerCapture(event.pointerId);
+      });
+
+      mapWrap.addEventListener("pointermove", event => {
+        if (!dragging) return;
+        mapWrap.scrollLeft = startLeft - (event.clientX - startX);
+        mapWrap.scrollTop = startTop - (event.clientY - startY);
+      });
+
+      mapWrap.addEventListener("pointerup", event => {
+        dragging = false;
+        mapWrap.classList.remove("dragging");
+        mapWrap.releasePointerCapture(event.pointerId);
+      });
+    }
+
+    document.querySelectorAll(".chip[data-filter]").forEach(button => {
+      button.addEventListener("click", () => applyFilter(button.dataset.filter));
+    });
+
+    voteBtn.addEventListener("click", () => {
+      votes[activeId] = (votes[activeId] || 0) + 1;
+      saveVotes();
+      renderPins();
+      renderMapLabels();
+      selectPlace(activeId, true);
+      applyFilter(currentFilter);
+    });
+
+    zoomIn.addEventListener("click", () => setZoom(zoom + .18));
+    zoomOut.addEventListener("click", () => setZoom(zoom - .18));
+    zoomReset.addEventListener("click", () => setZoom(1));
+    reportBtn.addEventListener("click", () => reportModal.classList.add("open"));
+    document.querySelector("#cancelReport").addEventListener("click", () => reportModal.classList.remove("open"));
+    document.querySelector("#submitReport").addEventListener("click", addReport);
+    reportModal.addEventListener("click", event => {
+      if (event.target === reportModal) reportModal.classList.remove("open");
+    });
+    mapWrap.addEventListener("wheel", event => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      setZoom(zoom + (event.deltaY < 0 ? .12 : -.12));
+    }, { passive: false });
+
+    enableDragPan();
+    setZoom(1);
+    updateFilterCounts();
+    renderPins();
+    renderMapLabels();
+    renderList();
+    selectPlace(activeId);
+  </script>
+</body>
+</html>
